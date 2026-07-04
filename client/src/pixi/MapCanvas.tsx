@@ -17,6 +17,7 @@ import {
   TILE_SIZE_PX,
 } from '../lib/constants';
 import { socket } from '../lib/socket';
+import { useProximityStore } from '../state/useProximityStore';
 import { useUserStore } from '../state/useUserStore';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
@@ -75,6 +76,7 @@ export function MapCanvas() {
 
     const localPos = { x: MAP_WIDTH_PX / 2, y: MAP_HEIGHT_PX / 2, heading: 0 };
     localSprite.setImmediatePosition(localPos);
+    useProximityStore.getState().setLocalPosition({ ...localPos });
 
     let seq = 0;
     let msSinceLastEmit = Number.POSITIVE_INFINITY;
@@ -96,18 +98,23 @@ export function MapCanvas() {
     function handlePeerInit(peers: PeerInitPayload) {
       for (const peer of peers) {
         getOrCreatePeerSprite(peer.userId).setImmediatePosition(peer);
+        useProximityStore.getState().setPeerPosition(peer.userId, peer);
       }
     }
 
     function handlePeerPosition(peer: PeerPositionPayload) {
       getOrCreatePeerSprite(peer.userId).setInterpolationTarget(peer);
+      useProximityStore.getState().setPeerPosition(peer.userId, peer);
     }
 
     function handlePeerLeft({ userId: leftUserId }: PeerLeftPayload) {
       const sprite = peerSprites.get(leftUserId);
-      if (!sprite) return;
-      app.stage.removeChild(sprite.container);
-      peerSprites.delete(leftUserId);
+      if (sprite) {
+        app.stage.removeChild(sprite.container);
+        peerSprites.delete(leftUserId);
+      }
+      useProximityStore.getState().removePeerPosition(leftUserId);
+      useProximityStore.getState().removeNearbyPeer(leftUserId);
     }
 
     socket.on('peer.init', handlePeerInit);
@@ -133,6 +140,7 @@ export function MapCanvas() {
         localPos.y = Math.min(Math.max(localPos.y + dy * distance, 0), MAP_HEIGHT_PX);
         localPos.heading = Math.atan2(dy, dx);
         localSprite.setImmediatePosition(localPos);
+        useProximityStore.getState().setLocalPosition({ ...localPos });
       }
 
       // Emit at ~15-20Hz only while moving (per Section B), plus one final update on stop so

@@ -2,9 +2,28 @@
 // unrelated code later. Extended section-by-section as later features introduce new required vars.
 import 'dotenv/config';
 
-interface Env {
+export interface Env {
   port: number;
   clientOrigin: string;
+  livekitApiKey: string;
+  livekitApiSecret: string;
+  livekitWsUrl: string;
+}
+
+// ─────────────────────────────────────────────────────────
+// requireEnv()
+// Purpose: reads a required env var and throws immediately with a clear message if it's missing,
+// rather than letting a route fail deep inside unrelated code later (e.g. a confusing LiveKit
+// SDK error with no mention of the missing var).
+// Reusability: internal helper for loadEnv(); not exported since all validation should happen
+// once, at startup, through loadEnv().
+// ─────────────────────────────────────────────────────────
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required env var: ${name}. Check .env against .env.example.`);
+  }
+  return value;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -21,5 +40,11 @@ export function loadEnv(): Env {
     throw new Error(`Invalid PORT env var: ${process.env.PORT}`);
   }
 
-  return { port, clientOrigin };
+  return {
+    port,
+    clientOrigin,
+    livekitApiKey: requireEnv('LIVEKIT_API_KEY'),
+    livekitApiSecret: requireEnv('LIVEKIT_API_SECRET'),
+    livekitWsUrl: requireEnv('LIVEKIT_WS_URL'),
+  };
 }

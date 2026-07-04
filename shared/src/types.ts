@@ -36,3 +36,24 @@ export interface PeerLeftPayload {
 // Server → Client: sent once right after connecting, with every already-connected player's
 // latest known position, so a newly-joined client doesn't wait for each peer's next move.
 export type PeerInitPayload = PlayerState[];
+
+// ─────────────────────────────────────────────────────────
+// ProximityEnterPayload / ProximityLeavePayload
+// Purpose: server → client notifications driving automatic LiveKit connect/disconnect as a
+// user's nearest-peer set changes. All proximity pairs share one fixed LiveKit room (see
+// server/src/services/proximityService.ts); livekitToken/Url/roomName are included on every
+// enter event so the client can join on the first peer and no-op-rejoin is never needed.
+// Reusability: consumed by client/src/hooks/useProximity.ts; produced by
+// server/src/socket/proximityHandlers.ts — the single contract between the two.
+// ─────────────────────────────────────────────────────────
+export interface ProximityEnterPayload {
+  peerId: string;
+  distance: number;
+  livekitToken: string;
+  livekitUrl: string;
+  roomName: string;
+}
+
+export interface ProximityLeavePayload {
+  peerId: string;
+}

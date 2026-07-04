@@ -7,7 +7,10 @@ import express from 'express';
 import { Server } from 'socket.io';
 
 import { loadEnv } from './config/env.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { createLivekitRouter } from './routes/livekit.js';
 import { registerPositionHandlers } from './socket/positionHandlers.js';
+import { startProximityTick } from './socket/proximityHandlers.js';
 
 const env = loadEnv();
 
@@ -18,6 +21,11 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
+
+app.use('/api/livekit', createLivekitRouter(env));
+
+// Must be mounted last: catches errors forwarded via next(err)/asyncHandler from any route above.
+app.use(errorHandler);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
@@ -33,6 +41,8 @@ io.on('connection', (socket) => {
     console.log(`[socket] client disconnected: ${socket.id} (${reason})`);
   });
 });
+
+startProximityTick(io, env);
 
 httpServer.listen(env.port, () => {
   console.log(`[server] listening on http://localhost:${env.port}`);

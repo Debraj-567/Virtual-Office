@@ -16,3 +16,8 @@ export const POSITION_SEND_INTERVAL_MS = 1000 / POSITION_SEND_HZ;
 // Peer sprites interpolate toward the latest received sample over this window rather than
 // snapping, masking the gap between server relay ticks.
 export const INTERPOLATION_WINDOW_MS = 120;
+
+// Must match server/src/socket/proximityHandlers.ts's PROXIMITY_RADIUS_PX — used client-side only
+// to normalize distance into a 0-1 volume falloff curve, not to decide proximity membership
+// (the server is the authority on who's "in range").
+export const PROXIMITY_RADIUS_PX = 220;

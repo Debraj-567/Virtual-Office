@@ -1,6 +1,8 @@
 // The main virtual-office screen: connection status + the map/avatar canvas.
 import { useEffect, useState } from 'react';
 
+import { ProximityMediaLayer } from '../components/map/ProximityMediaLayer';
+import { useProximity } from '../hooks/useProximity';
 import { socket } from '../lib/socket';
 import { MapCanvas } from '../pixi/MapCanvas';
 
@@ -12,6 +14,8 @@ import { MapCanvas } from '../pixi/MapCanvas';
 // ─────────────────────────────────────────────────────────
 export function OfficePage() {
   const [isConnected, setIsConnected] = useState(socket.connected);
+
+  useProximity();
 
   useEffect(() => {
     const handleConnect = () => setIsConnected(true);
@@ -35,7 +39,10 @@ export function OfficePage() {
         <span className="text-sm">{isConnected ? 'Connected to server' : 'Disconnected'}</span>
         <span className="ml-auto text-xs text-slate-400">Move with WASD or arrow keys</span>
       </div>
-      <MapCanvas />
+      <div className="relative">
+        <MapCanvas />
+        <ProximityMediaLayer />
+      </div>
     </div>
   );
 }
