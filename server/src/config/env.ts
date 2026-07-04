@@ -1,6 +1,14 @@
 // Single place that reads and validates process.env; fails fast at startup rather than deep in
 // unrelated code later. Extended section-by-section as later features introduce new required vars.
-import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
+
+import dotenv from 'dotenv';
+
+// npm workspaces run this package's scripts with cwd set to server/, but the single .env file
+// lives at the repo root (shared by client/server per .env.example) — resolve it explicitly
+// rather than relying on dotenv's default cwd-relative lookup.
+const repoRootEnvPath = fileURLToPath(new URL('../../../.env', import.meta.url));
+dotenv.config({ path: repoRootEnvPath });
 
 export interface Env {
   port: number;
