@@ -20,6 +20,10 @@ interface ProximityState {
   nearbyPeers: Record<string, NearbyPeerInfo>;
   /** Whether LiveKit reports the local participant as an active speaker (see useProximity.ts). */
   localIsSpeaking: boolean;
+  /** True while the local user has explicitly joined a meeting room (see useMeetingRoom.ts) —
+   *  useProximity checks this and suppresses ambient proximity auto-join/connect while true, so
+   *  a user in an explicit meeting call isn't also pulled into the ambient proximity room. */
+  meetingRoomActive: boolean;
   setLocalPosition: (pos: Position) => void;
   setPeerPosition: (userId: string, pos: Position) => void;
   removePeerPosition: (userId: string) => void;
@@ -27,6 +31,7 @@ interface ProximityState {
   removeNearbyPeer: (userId: string) => void;
   clearNearbyPeers: () => void;
   setLocalIsSpeaking: (isSpeaking: boolean) => void;
+  setMeetingRoomActive: (active: boolean) => void;
 }
 
 export const useProximityStore = create<ProximityState>((set) => ({
@@ -34,6 +39,7 @@ export const useProximityStore = create<ProximityState>((set) => ({
   peerPositions: {},
   nearbyPeers: {},
   localIsSpeaking: false,
+  meetingRoomActive: false,
 
   setLocalPosition: (pos) => set({ localPosition: pos }),
 
@@ -63,6 +69,8 @@ export const useProximityStore = create<ProximityState>((set) => ({
     }),
 
   setLocalIsSpeaking: (isSpeaking) => set({ localIsSpeaking: isSpeaking }),
+
+  setMeetingRoomActive: (active) => set({ meetingRoomActive: active }),
 
   clearNearbyPeers: () => set({ nearbyPeers: {} }),
 }));

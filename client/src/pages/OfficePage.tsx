@@ -1,6 +1,7 @@
 // The main virtual-office screen: header, map/avatar canvas, and the right info panel.
 import { useState } from 'react';
 
+import { MeetingRoomOverlay } from '../components/map/MeetingRoomOverlay';
 import { ProximityMediaLayer } from '../components/map/ProximityMediaLayer';
 import { Header } from '../components/layout/Header';
 import { RightPanel } from '../components/layout/RightPanel';
@@ -36,6 +37,7 @@ export function OfficePage() {
           >
             <MapCanvas />
             <ProximityMediaLayer />
+            <MeetingRoomOverlay />
           </div>
         </main>
         <RightPanel />

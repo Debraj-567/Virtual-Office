@@ -9,8 +9,11 @@ import { Server } from 'socket.io';
 import { loadEnv } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createLivekitRouter } from './routes/livekit.js';
+import { createRoomsRouter } from './routes/rooms.js';
 import { registerPositionHandlers } from './socket/positionHandlers.js';
 import { startProximityTick } from './socket/proximityHandlers.js';
+import { registerReactionHandlers } from './socket/reactionHandlers.js';
+import { registerRoomHandlers } from './socket/roomHandlers.js';
 
 const env = loadEnv();
 
@@ -23,6 +26,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/livekit', createLivekitRouter(env));
+app.use('/api/rooms', createRoomsRouter(env));
 
 // Must be mounted last: catches errors forwarded via next(err)/asyncHandler from any route above.
 app.use(errorHandler);
@@ -36,6 +40,8 @@ io.on('connection', (socket) => {
   console.log(`[socket] client connected: ${socket.id}`);
 
   registerPositionHandlers(io, socket);
+  registerRoomHandlers(io, socket);
+  registerReactionHandlers(io, socket);
 
   socket.on('disconnect', (reason) => {
     console.log(`[socket] client disconnected: ${socket.id} (${reason})`);

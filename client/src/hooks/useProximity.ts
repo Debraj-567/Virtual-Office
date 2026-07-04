@@ -81,6 +81,10 @@ export function useProximity(): void {
     }
 
     async function handleEnter(payload: ProximityEnterPayload) {
+      // While the user has explicitly joined a meeting room (useMeetingRoom.ts), skip ambient
+      // proximity entirely — they shouldn't be pulled into two audio rooms at once.
+      if (useProximityStore.getState().meetingRoomActive) return;
+
       useProximityStore.getState().setNearbyPeer(payload.peerId, { distance: payload.distance });
 
       // Join once, on the first nearby peer — later proximity.enter events for additional peers
@@ -109,6 +113,17 @@ export function useProximity(): void {
 
     socket.on('proximity.enter', handleEnter);
     socket.on('proximity.leave', handleLeave);
+
+    // If a meeting room is joined while already connected to the ambient proximity room, drop
+    // the ambient connection immediately rather than waiting for the next proximity.leave.
+    const unsubscribeMeetingRoom = useProximityStore.subscribe((state, prevState) => {
+      if (state.meetingRoomActive && !prevState.meetingRoomActive && roomRef.current) {
+        roomRef.current.disconnect();
+        roomRef.current = null;
+        useProximityStore.getState().clearNearbyPeers();
+        useProximityStore.getState().setLocalIsSpeaking(false);
+      }
+    });
 
     // Recomputed on every position-store change (i.e. every position tick, per Section C) so
     // volume tracks live distance rather than only the distance captured at proximity.enter time.
@@ -142,6 +157,7 @@ export function useProximity(): void {
       socket.off('proximity.enter', handleEnter);
       socket.off('proximity.leave', handleLeave);
       unsubscribe();
+      unsubscribeMeetingRoom();
       roomRef.current?.disconnect();
       roomRef.current = null;
       for (const el of audioElsRef.current.values()) el.remove();
