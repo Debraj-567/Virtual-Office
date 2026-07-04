@@ -1,5 +1,6 @@
 // Draws the office floor plan: named team zones with desk furniture, decorative plants, and a
-// meeting-room row — giving the map a furnished-office feel instead of a bare grid.
+// meeting-room row — styled as a clean light/white modern office (desks + soft room tints on a
+// white floor) rather than a dark bare grid.
 import * as PIXI from 'pixi.js';
 
 import { MAP_WIDTH_PX } from '../lib/constants';
@@ -10,7 +11,8 @@ export interface OfficeZone {
   y: number;
   width: number;
   height: number;
-  color: number;
+  /** Soft background tint distinguishing this zone from others; kept low-alpha to stay light. */
+  tintColor: number;
   /** Desks are drawn as table furniture inside the zone, relative to the zone's own x/y. */
   desks: Array<{ x: number; y: number; width: number; height: number }>;
 }
@@ -23,19 +25,22 @@ export interface MeetingRoomLayout {
   height: number;
 }
 
-const ZONE_FILL_ALPHA = 0.22;
+const ZONE_FILL_ALPHA = 0.5;
+const ZONE_BORDER_COLOR = 0xcbd5e1;
 const ZONE_BORDER_WIDTH = 2;
-const ZONE_LABEL_FONT_SIZE = 20;
-const ROOM_LABEL_FONT_SIZE = 15;
+const ZONE_LABEL_FONT_SIZE = 15;
+const ROOM_LABEL_FONT_SIZE = 13;
+const LABEL_COLOR = 0x475569;
 
-const DESK_FILL_COLOR = 0xc9a876;
-const DESK_BORDER_COLOR = 0x8a6d4b;
+const DESK_FILL_COLOR = 0xe2e8f0;
+const DESK_BORDER_COLOR = 0xcbd5e1;
 
-const PLANT_POT_COLOR = 0x7c4a2d;
-const PLANT_LEAF_COLOR = 0x2f855a;
+const PLANT_POT_COLOR = 0xb08968;
+const PLANT_LEAF_COLOR = 0x7fb069;
 
-const ROOM_BORDER_COLOR = 0x475569;
-const ROOM_TABLE_COLOR = 0x94a3b8;
+const ROOM_BORDER_COLOR = 0xcbd5e1;
+const ROOM_FILL_COLOR = 0xf8fafc;
+const ROOM_TABLE_COLOR = 0xe2e8f0;
 
 export const OFFICE_ZONES: OfficeZone[] = [
   {
@@ -44,7 +49,7 @@ export const OFFICE_ZONES: OfficeZone[] = [
     y: 40,
     width: 300,
     height: 200,
-    color: 0x7c3aed,
+    tintColor: 0xede9fe,
     desks: [{ x: 50, y: 70, width: 200, height: 50 }],
   },
   {
@@ -53,7 +58,7 @@ export const OFFICE_ZONES: OfficeZone[] = [
     y: 320,
     width: 600,
     height: 400,
-    color: 0x2563eb,
+    tintColor: 0xdbeafe,
     desks: [
       { x: 40, y: 60, width: 520, height: 55 },
       { x: 40, y: 160, width: 520, height: 55 },
@@ -65,7 +70,7 @@ export const OFFICE_ZONES: OfficeZone[] = [
     y: 320,
     width: 600,
     height: 400,
-    color: 0x0d9488,
+    tintColor: 0xccfbf1,
     desks: [
       { x: 40, y: 60, width: 520, height: 55 },
       { x: 40, y: 160, width: 520, height: 55 },
@@ -128,9 +133,29 @@ function drawPlant(x: number, y: number): PIXI.Graphics {
 }
 
 // ─────────────────────────────────────────────────────────
+// drawZoneLabel()
+// Purpose: draws a small centered gray caption beneath a room/zone, matching the light-office
+// reference's understated room-name style (as opposed to a bold colored title bar).
+// Reusability: pure PixiJS drawing helper, internal to this module.
+// ─────────────────────────────────────────────────────────
+function drawZoneLabel(text: string, centerX: number, bottomY: number, fontSize: number): PIXI.Text {
+  const label = new PIXI.Text(text, {
+    fontSize,
+    fill: LABEL_COLOR,
+    fontFamily: 'sans-serif',
+    fontWeight: '500',
+  });
+  label.anchor.set(0.5, 1);
+  label.x = centerX;
+  label.y = bottomY;
+  return label;
+}
+
+// ─────────────────────────────────────────────────────────
 // drawOfficeZones()
-// Purpose: draws each named team zone (tinted floor + border + label + desks), scattered plant
-// decorations, and the meeting-room row, layered on top of the base tile grid.
+// Purpose: draws each named team zone (soft-tinted floor + border + desks + label), scattered
+// plant decorations, and the meeting-room row, layered on top of the (near-invisible) base tile
+// grid, for a clean light-office look.
 // Reusability: pure PixiJS drawing helper — returns a Container the caller adds to the stage;
 // OFFICE_ZONES/MEETING_ROOMS are exported separately so other code (e.g. Section D's room-join
 // logic) can reuse the same layout without re-deriving pixel positions.
@@ -140,8 +165,8 @@ export function drawOfficeZones(): PIXI.Container {
 
   for (const zone of OFFICE_ZONES) {
     const floor = new PIXI.Graphics();
-    floor.beginFill(zone.color, ZONE_FILL_ALPHA);
-    floor.lineStyle(ZONE_BORDER_WIDTH, zone.color, 0.9);
+    floor.beginFill(zone.tintColor, ZONE_FILL_ALPHA);
+    floor.lineStyle(ZONE_BORDER_WIDTH, ZONE_BORDER_COLOR, 1);
     floor.drawRoundedRect(zone.x, zone.y, zone.width, zone.height, 12);
     floor.endFill();
     layer.addChild(floor);
@@ -150,15 +175,9 @@ export function drawOfficeZones(): PIXI.Container {
       layer.addChild(drawDesk(zone.x + desk.x, zone.y + desk.y, desk.width, desk.height));
     }
 
-    const label = new PIXI.Text(zone.name, {
-      fontSize: ZONE_LABEL_FONT_SIZE,
-      fill: 0xffffff,
-      fontFamily: 'sans-serif',
-      fontWeight: '600',
-    });
-    label.x = zone.x + 12;
-    label.y = zone.y + 8;
-    layer.addChild(label);
+    layer.addChild(
+      drawZoneLabel(zone.name, zone.x + zone.width / 2, zone.y + zone.height - 8, ZONE_LABEL_FONT_SIZE)
+    );
   }
 
   for (const { x, y } of PLANT_POSITIONS) {
@@ -166,26 +185,23 @@ export function drawOfficeZones(): PIXI.Container {
   }
 
   for (const room of MEETING_ROOMS) {
-    const border = new PIXI.Graphics();
-    border.lineStyle(2, ROOM_BORDER_COLOR, 1);
-    border.drawRect(room.x, room.y, room.width, room.height);
-    layer.addChild(border);
+    const floor = new PIXI.Graphics();
+    floor.beginFill(ROOM_FILL_COLOR);
+    floor.lineStyle(2, ROOM_BORDER_COLOR, 1);
+    floor.drawRect(room.x, room.y, room.width, room.height);
+    floor.endFill();
+    layer.addChild(floor);
 
     const table = new PIXI.Graphics();
     table.beginFill(ROOM_TABLE_COLOR);
+    table.lineStyle(1, DESK_BORDER_COLOR, 1);
     table.drawRoundedRect(room.x + room.width / 2 - 30, room.y + 40, 60, room.height - 80, 6);
     table.endFill();
     layer.addChild(table);
 
-    const label = new PIXI.Text(room.name, {
-      fontSize: ROOM_LABEL_FONT_SIZE,
-      fill: 0xcbd5e1,
-      fontFamily: 'sans-serif',
-      fontWeight: '600',
-    });
-    label.x = room.x + 10;
-    label.y = room.y + 8;
-    layer.addChild(label);
+    layer.addChild(
+      drawZoneLabel(room.name, room.x + room.width / 2, room.y + room.height - 8, ROOM_LABEL_FONT_SIZE)
+    );
   }
 
   return layer;

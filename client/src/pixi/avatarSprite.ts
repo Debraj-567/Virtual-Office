@@ -1,11 +1,23 @@
-// Builds a PixiJS display object (circle + name label) representing one avatar, with helpers for
-// local movement and remote-peer interpolation.
+// Builds a PixiJS display object (photo-style circle + status ring + name label) representing
+// one avatar, with helpers for local movement and remote-peer interpolation.
 import * as PIXI from 'pixi.js';
 import type { Position } from 'shared/types';
 
 import { AVATAR_RADIUS_PX, INTERPOLATION_WINDOW_MS } from '../lib/constants';
 
 const AVATAR_COLOR_PALETTE = [0x38bdf8, 0xf472b6, 0xfacc15, 0x4ade80, 0xa78bfa, 0xfb923c];
+
+// Every avatar shown is, by definition, a live connected socket — this ring is an honest
+// "online" indicator, not a placeholder for real presence data (online/away/in-meeting arrives
+// in Section F).
+const STATUS_RING_COLOR = 0x22c55e;
+const STATUS_RING_WIDTH = 3;
+const AVATAR_BORDER_COLOR = 0xffffff;
+
+const LABEL_TEXT_COLOR = 0x1e293b;
+const LABEL_PILL_COLOR = 0xffffff;
+const LABEL_PADDING_X = 6;
+const LABEL_PADDING_Y = 2;
 
 export interface AvatarSprite {
   container: PIXI.Container;
@@ -31,29 +43,59 @@ export function pickAvatarColor(seed: string): number {
 
 // ─────────────────────────────────────────────────────────
 // createAvatarSprite()
-// Purpose: builds one avatar's PixiJS display object and returns a small controller for moving
-// it — either immediately (local player) or via interpolation toward the latest received sample
-// (remote peers), satisfying Section B's "no visible teleporting" requirement.
+// Purpose: builds one avatar's PixiJS display object — a colored circle with a white separator
+// ring and a green "online" status ring (echoing the profile-photo-with-status-ring look of the
+// reference design), plus a name label on a small white pill for legibility against any zone
+// tint — and returns a small controller for moving it, either immediately (local player) or via
+// interpolation toward the latest received sample (remote peers), satisfying Section B's "no
+// visible teleporting" requirement.
 // Reusability: pure PixiJS factory with no socket/store coupling — MapCanvas is the only current
 // caller, but nothing here prevents reuse in a future minimap or admin view.
 // ─────────────────────────────────────────────────────────
 export function createAvatarSprite(displayName: string, color: number): AvatarSprite {
   const container = new PIXI.Container();
 
+  // Heading rotation applies only to this inner container (the visual "face" of the avatar) —
+  // the label stays upright regardless of movement direction, unlike the outer container which
+  // used to be rotated wholesale (making the name spin/flip while moving diagonally).
+  const facing = new PIXI.Container();
+  container.addChild(facing);
+
+  const ring = new PIXI.Graphics();
+  ring.lineStyle(STATUS_RING_WIDTH, STATUS_RING_COLOR, 1);
+  ring.drawCircle(0, 0, AVATAR_RADIUS_PX + STATUS_RING_WIDTH + 2);
+  facing.addChild(ring);
+
   const circle = new PIXI.Graphics();
   circle.beginFill(color);
+  circle.lineStyle(2, AVATAR_BORDER_COLOR, 1);
   circle.drawCircle(0, 0, AVATAR_RADIUS_PX);
   circle.endFill();
-  container.addChild(circle);
+  facing.addChild(circle);
 
-  const label = new PIXI.Text(displayName, {
+  const labelText = new PIXI.Text(displayName, {
     fontSize: 12,
-    fill: 0xffffff,
+    fill: LABEL_TEXT_COLOR,
     fontFamily: 'sans-serif',
+    fontWeight: '500',
   });
-  label.anchor.set(0.5, 0);
-  label.y = AVATAR_RADIUS_PX + 4;
-  container.addChild(label);
+  labelText.anchor.set(0.5, 0);
+
+  const labelPill = new PIXI.Graphics();
+  labelPill.beginFill(LABEL_PILL_COLOR, 0.9);
+  labelPill.drawRoundedRect(
+    -labelText.width / 2 - LABEL_PADDING_X,
+    0,
+    labelText.width + LABEL_PADDING_X * 2,
+    labelText.height + LABEL_PADDING_Y * 2,
+    6
+  );
+  labelPill.endFill();
+  labelPill.y = AVATAR_RADIUS_PX + STATUS_RING_WIDTH + 6;
+  container.addChild(labelPill);
+
+  labelText.y = labelPill.y + LABEL_PADDING_Y;
+  container.addChild(labelText);
 
   // Interpolation state: the sprite eases from `from` to `to` over INTERPOLATION_WINDOW_MS
   // rather than snapping to each new network sample.
@@ -67,11 +109,11 @@ export function createAvatarSprite(displayName: string, color: number): AvatarSp
     elapsedMs = INTERPOLATION_WINDOW_MS;
     container.x = pos.x;
     container.y = pos.y;
-    container.rotation = pos.heading;
+    facing.rotation = pos.heading;
   }
 
   function setInterpolationTarget(pos: Position): void {
-    from = { x: container.x, y: container.y, heading: container.rotation };
+    from = { x: container.x, y: container.y, heading: facing.rotation };
     to = pos;
     elapsedMs = 0;
   }
@@ -82,7 +124,7 @@ export function createAvatarSprite(displayName: string, color: number): AvatarSp
     const t = elapsedMs / INTERPOLATION_WINDOW_MS;
     container.x = from.x + (to.x - from.x) * t;
     container.y = from.y + (to.y - from.y) * t;
-    container.rotation = from.heading + (to.heading - from.heading) * t;
+    facing.rotation = from.heading + (to.heading - from.heading) * t;
   }
 
   return { container, setImmediatePosition, setInterpolationTarget, tick };

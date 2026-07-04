@@ -26,8 +26,8 @@ import { useKeyboardControls } from '../hooks/useKeyboardControls';
 import { createAvatarSprite, pickAvatarColor, type AvatarSprite } from './avatarSprite';
 import { drawOfficeZones } from './officeZones';
 
-const BACKGROUND_COLOR = 0x0f172a;
-const GRID_LINE_COLOR = 0x1e293b;
+const BACKGROUND_COLOR = 0xffffff;
+const GRID_LINE_COLOR = 0xf1f5f9;
 
 // ─────────────────────────────────────────────────────────
 // drawGridBackground()
@@ -181,5 +181,5 @@ export function MapCanvas() {
     };
   }, [userId, displayName, input]);
 
-  return <div ref={containerRef} className="overflow-hidden rounded-lg border border-slate-700" />;
+  return <div ref={containerRef} className="overflow-hidden rounded-lg border border-slate-200" />;
 }

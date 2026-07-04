@@ -31,15 +31,15 @@ export function OfficePage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col items-center gap-4 bg-slate-950 p-6 text-slate-100">
-      <div className="flex w-full max-w-4xl items-center gap-3 rounded-lg bg-slate-800 px-4 py-2">
+    <div className="flex min-h-screen flex-col items-center gap-4 bg-slate-100 p-6 text-slate-800">
+      <div className="flex w-full max-w-4xl items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 shadow-sm">
         <span
           className={`h-2.5 w-2.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-500'}`}
         />
         <span className="text-sm">{isConnected ? 'Connected to server' : 'Disconnected'}</span>
         <span className="ml-auto text-xs text-slate-400">Move with WASD or arrow keys</span>
       </div>
-      <div className="relative">
+      <div className="relative rounded-lg shadow-sm">
         <MapCanvas />
         <ProximityMediaLayer />
       </div>
