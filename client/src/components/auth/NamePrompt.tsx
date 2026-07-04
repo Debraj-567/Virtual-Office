@@ -26,23 +26,23 @@ export function NamePrompt({ onConfirm }: NamePromptProps) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 text-slate-800">
+    <div className="flex min-h-screen items-center justify-center bg-surface text-ink">
       <form
         onSubmit={handleSubmit}
-        className="flex w-80 flex-col gap-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+        className="flex w-80 flex-col gap-4 rounded-2xl border border-border bg-white p-6 shadow-card"
       >
-        <h1 className="text-lg font-semibold">Enter the Virtual Office</h1>
+        <h1 className="text-lg font-semibold text-ink">Enter the Virtual Office</h1>
         <input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Your name"
           maxLength={24}
-          className="rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none transition focus:border-primary"
         />
         <button
           type="submit"
-          className="rounded bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+          className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white transition hover:opacity-90"
         >
           Join office
         </button>

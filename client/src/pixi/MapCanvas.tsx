@@ -1,5 +1,5 @@
-// Renders the office floor map: a tiled grid background plus one avatar sprite per connected
-// player, driven by WASD/arrow-key input and Socket.io position relay.
+// Renders the office floor map: a furnished office floor plan plus one avatar sprite per
+// connected player, driven by WASD/arrow-key input and Socket.io position relay.
 import { useEffect, useRef } from 'react';
 import * as PIXI from 'pixi.js';
 import type {
@@ -16,7 +16,6 @@ import {
   MAP_WIDTH_PX,
   PLAYER_SPEED_PX_PER_SEC,
   POSITION_SEND_INTERVAL_MS,
-  TILE_SIZE_PX,
 } from '../lib/constants';
 import { socket } from '../lib/socket';
 import { useProximityStore } from '../state/useProximityStore';
@@ -26,30 +25,22 @@ import { useKeyboardControls } from '../hooks/useKeyboardControls';
 import { createAvatarSprite, pickAvatarColor, type AvatarSprite } from './avatarSprite';
 import { drawOfficeZones } from './officeZones';
 
-const BACKGROUND_COLOR = 0xffffff;
-const GRID_LINE_COLOR = 0xf1f5f9;
+// Flat neutral floor color (matches the app's --surface token) — no visible tile grid, per the
+// "should not feel like a game" design direction. Room "cards" (drawOfficeZones) provide all the
+// visual structure the floor needs.
+const FLOOR_COLOR = 0xf6f8fb;
 
 // ─────────────────────────────────────────────────────────
-// drawGridBackground()
-// Purpose: draws a fixed-size tile grid on the map's background layer.
+// drawFloorBackground()
+// Purpose: fills the map with a flat neutral floor color beneath the room cards.
 // Reusability: pure PixiJS drawing helper, only called once per Application instance.
 // ─────────────────────────────────────────────────────────
-function drawGridBackground(): PIXI.Graphics {
-  const grid = new PIXI.Graphics();
-  grid.beginFill(BACKGROUND_COLOR);
-  grid.drawRect(0, 0, MAP_WIDTH_PX, MAP_HEIGHT_PX);
-  grid.endFill();
-
-  grid.lineStyle(1, GRID_LINE_COLOR, 1);
-  for (let x = 0; x <= MAP_WIDTH_PX; x += TILE_SIZE_PX) {
-    grid.moveTo(x, 0);
-    grid.lineTo(x, MAP_HEIGHT_PX);
-  }
-  for (let y = 0; y <= MAP_HEIGHT_PX; y += TILE_SIZE_PX) {
-    grid.moveTo(0, y);
-    grid.lineTo(MAP_WIDTH_PX, y);
-  }
-  return grid;
+function drawFloorBackground(): PIXI.Graphics {
+  const floor = new PIXI.Graphics();
+  floor.beginFill(FLOOR_COLOR);
+  floor.drawRect(0, 0, MAP_WIDTH_PX, MAP_HEIGHT_PX);
+  floor.endFill();
+  return floor;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -68,11 +59,11 @@ export function MapCanvas() {
     const app = new PIXI.Application({
       width: MAP_WIDTH_PX,
       height: MAP_HEIGHT_PX,
-      backgroundColor: BACKGROUND_COLOR,
+      backgroundColor: FLOOR_COLOR,
       antialias: true,
     });
     containerRef.current?.appendChild(app.view as unknown as HTMLCanvasElement);
-    app.stage.addChild(drawGridBackground());
+    app.stage.addChild(drawFloorBackground());
     app.stage.addChild(drawOfficeZones());
 
     // Tell the server our real display name once at mount (before any movement), so our very
@@ -166,7 +157,14 @@ export function MapCanvas() {
       }
       wasMoving = isMoving;
 
-      for (const sprite of peerSprites.values()) {
+      // Reflect LiveKit's real active-speaker signal (see useProximity.ts) as a pulsing ring.
+      // tick() also drives the hover-scale animation, so it must run for the local sprite too,
+      // even though its position is set immediately rather than interpolated.
+      const proximityState = useProximityStore.getState();
+      localSprite.setSpeaking(proximityState.localIsSpeaking);
+      localSprite.tick(deltaMs);
+      for (const [peerId, sprite] of peerSprites) {
+        sprite.setSpeaking(proximityState.nearbyPeers[peerId]?.isSpeaking ?? false);
         sprite.tick(deltaMs);
       }
     };
@@ -181,5 +179,7 @@ export function MapCanvas() {
     };
   }, [userId, displayName, input]);
 
-  return <div ref={containerRef} className="overflow-hidden rounded-lg border border-slate-200" />;
+  return (
+    <div ref={containerRef} className="overflow-hidden rounded-2xl border border-border shadow-card" />
+  );
 }

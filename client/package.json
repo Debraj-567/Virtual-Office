@@ -10,6 +10,7 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.1.0",
     "livekit-client": "^2.7.4",
     "pixi.js": "^7.4.2",
     "react": "^18.3.1",

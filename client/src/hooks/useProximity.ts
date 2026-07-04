@@ -66,6 +66,18 @@ export function useProximity(): void {
         }
         useProximityStore.getState().removeNearbyPeer(participant.identity);
       });
+
+      // Real WebRTC audio-level data from LiveKit — drives the avatar speaking-ring animation,
+      // not a fabricated effect. Fires with the full current set of active speakers each time.
+      room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        const speakingIds = new Set(speakers.map((p) => p.identity));
+        const store = useProximityStore.getState();
+
+        for (const peerId of Object.keys(store.nearbyPeers)) {
+          store.setNearbyPeer(peerId, { isSpeaking: speakingIds.has(peerId) });
+        }
+        store.setLocalIsSpeaking(speakingIds.has(room.localParticipant.identity));
+      });
     }
 
     async function handleEnter(payload: ProximityEnterPayload) {
@@ -91,6 +103,7 @@ export function useProximity(): void {
       if (!stillNearbyAnyone && roomRef.current) {
         roomRef.current.disconnect();
         roomRef.current = null;
+        useProximityStore.getState().setLocalIsSpeaking(false);
       }
     }
 
@@ -134,6 +147,7 @@ export function useProximity(): void {
       for (const el of audioElsRef.current.values()) el.remove();
       audioElsRef.current.clear();
       useProximityStore.getState().clearNearbyPeers();
+      useProximityStore.getState().setLocalIsSpeaking(false);
     };
   }, []);
 }

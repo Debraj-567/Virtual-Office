@@ -9,24 +9,31 @@ export interface NearbyPeerInfo {
   distance: number;
   hasAudio: boolean;
   videoTrack?: RemoteVideoTrack;
+  /** Mirrors LiveKit's real active-speaker signal (RoomEvent.ActiveSpeakersChanged) — not a
+   *  fabricated animation, see hooks/useProximity.ts. */
+  isSpeaking: boolean;
 }
 
 interface ProximityState {
   localPosition: Position;
   peerPositions: Record<string, Position>;
   nearbyPeers: Record<string, NearbyPeerInfo>;
+  /** Whether LiveKit reports the local participant as an active speaker (see useProximity.ts). */
+  localIsSpeaking: boolean;
   setLocalPosition: (pos: Position) => void;
   setPeerPosition: (userId: string, pos: Position) => void;
   removePeerPosition: (userId: string) => void;
   setNearbyPeer: (userId: string, info: Partial<NearbyPeerInfo>) => void;
   removeNearbyPeer: (userId: string) => void;
   clearNearbyPeers: () => void;
+  setLocalIsSpeaking: (isSpeaking: boolean) => void;
 }
 
 export const useProximityStore = create<ProximityState>((set) => ({
   localPosition: { x: 0, y: 0, heading: 0 },
   peerPositions: {},
   nearbyPeers: {},
+  localIsSpeaking: false,
 
   setLocalPosition: (pos) => set({ localPosition: pos }),
 
@@ -42,7 +49,7 @@ export const useProximityStore = create<ProximityState>((set) => ({
 
   setNearbyPeer: (userId, info) =>
     set((s) => {
-      const existing = s.nearbyPeers[userId] ?? { distance: 0, hasAudio: false };
+      const existing = s.nearbyPeers[userId] ?? { distance: 0, hasAudio: false, isSpeaking: false };
       return {
         nearbyPeers: { ...s.nearbyPeers, [userId]: { ...existing, ...info } },
       };
@@ -54,6 +61,8 @@ export const useProximityStore = create<ProximityState>((set) => ({
       delete next[userId];
       return { nearbyPeers: next };
     }),
+
+  setLocalIsSpeaking: (isSpeaking) => set({ localIsSpeaking: isSpeaking }),
 
   clearNearbyPeers: () => set({ nearbyPeers: {} }),
 }));

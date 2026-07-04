@@ -36,12 +36,12 @@ function ProximityVideoTile({ x, y, hasAudio, videoTrack }: TileProps) {
       {videoTrack ? (
         <video
           ref={videoRef}
-          className="h-12 w-16 rounded border border-emerald-400 object-cover"
+          className="h-12 w-16 rounded-xl border-2 border-white object-cover shadow-card"
           autoPlay
           playsInline
         />
       ) : (
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-xs">
+        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-xs shadow-card">
           🎤
         </div>
       )}
