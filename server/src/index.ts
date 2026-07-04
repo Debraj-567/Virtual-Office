@@ -7,6 +7,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 
 import { loadEnv } from './config/env.js';
+import { registerPositionHandlers } from './socket/positionHandlers.js';
 
 const env = loadEnv();
 
@@ -25,6 +26,8 @@ const io = new Server(httpServer, {
 
 io.on('connection', (socket) => {
   console.log(`[socket] client connected: ${socket.id}`);
+
+  registerPositionHandlers(io, socket);
 
   socket.on('disconnect', (reason) => {
     console.log(`[socket] client disconnected: ${socket.id} (${reason})`);

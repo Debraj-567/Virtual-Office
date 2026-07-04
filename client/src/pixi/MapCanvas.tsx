@@ -1,0 +1,168 @@
+// Renders the office floor map: a tiled grid background plus one avatar sprite per connected
+// player, driven by WASD/arrow-key input and Socket.io position relay.
+import { useEffect, useRef } from 'react';
+import * as PIXI from 'pixi.js';
+import type {
+  PeerInitPayload,
+  PeerLeftPayload,
+  PeerPositionPayload,
+  PositionUpdatePayload,
+} from 'shared/types';
+
+import {
+  MAP_HEIGHT_PX,
+  MAP_WIDTH_PX,
+  PLAYER_SPEED_PX_PER_SEC,
+  POSITION_SEND_INTERVAL_MS,
+  TILE_SIZE_PX,
+} from '../lib/constants';
+import { socket } from '../lib/socket';
+import { useUserStore } from '../state/useUserStore';
+import { useKeyboardControls } from '../hooks/useKeyboardControls';
+
+import { createAvatarSprite, pickAvatarColor, type AvatarSprite } from './avatarSprite';
+
+const BACKGROUND_COLOR = 0x0f172a;
+const GRID_LINE_COLOR = 0x1e293b;
+
+// ─────────────────────────────────────────────────────────
+// drawGridBackground()
+// Purpose: draws a fixed-size tile grid on the map's background layer.
+// Reusability: pure PixiJS drawing helper, only called once per Application instance.
+// ─────────────────────────────────────────────────────────
+function drawGridBackground(): PIXI.Graphics {
+  const grid = new PIXI.Graphics();
+  grid.beginFill(BACKGROUND_COLOR);
+  grid.drawRect(0, 0, MAP_WIDTH_PX, MAP_HEIGHT_PX);
+  grid.endFill();
+
+  grid.lineStyle(1, GRID_LINE_COLOR, 1);
+  for (let x = 0; x <= MAP_WIDTH_PX; x += TILE_SIZE_PX) {
+    grid.moveTo(x, 0);
+    grid.lineTo(x, MAP_HEIGHT_PX);
+  }
+  for (let y = 0; y <= MAP_HEIGHT_PX; y += TILE_SIZE_PX) {
+    grid.moveTo(0, y);
+    grid.lineTo(MAP_WIDTH_PX, y);
+  }
+  return grid;
+}
+
+// ─────────────────────────────────────────────────────────
+// MapCanvas()
+// Purpose: bootstraps the PixiJS Application, owns the local player's movement loop, and
+// mirrors peer avatars from Socket.io position events.
+// Reusability: single top-level canvas component for OfficePage — not designed to be mounted
+// more than once at a time (owns the shared `socket` instance's position listeners).
+// ─────────────────────────────────────────────────────────
+export function MapCanvas() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { userId, displayName } = useUserStore();
+  const input = useKeyboardControls();
+
+  useEffect(() => {
+    const app = new PIXI.Application({
+      width: MAP_WIDTH_PX,
+      height: MAP_HEIGHT_PX,
+      backgroundColor: BACKGROUND_COLOR,
+      antialias: true,
+    });
+    containerRef.current?.appendChild(app.view as unknown as HTMLCanvasElement);
+    app.stage.addChild(drawGridBackground());
+
+    const localSprite = createAvatarSprite(displayName, pickAvatarColor(userId));
+    app.stage.addChild(localSprite.container);
+
+    const localPos = { x: MAP_WIDTH_PX / 2, y: MAP_HEIGHT_PX / 2, heading: 0 };
+    localSprite.setImmediatePosition(localPos);
+
+    let seq = 0;
+    let msSinceLastEmit = Number.POSITIVE_INFINITY;
+    let wasMoving = false;
+
+    const peerSprites = new Map<string, AvatarSprite>();
+
+    // Creates a peer's sprite lazily on first sighting, whether via peer.init or peer.position.
+    function getOrCreatePeerSprite(peerUserId: string): AvatarSprite {
+      let sprite = peerSprites.get(peerUserId);
+      if (!sprite) {
+        sprite = createAvatarSprite(`Player-${peerUserId.slice(0, 4)}`, pickAvatarColor(peerUserId));
+        app.stage.addChild(sprite.container);
+        peerSprites.set(peerUserId, sprite);
+      }
+      return sprite;
+    }
+
+    function handlePeerInit(peers: PeerInitPayload) {
+      for (const peer of peers) {
+        getOrCreatePeerSprite(peer.userId).setImmediatePosition(peer);
+      }
+    }
+
+    function handlePeerPosition(peer: PeerPositionPayload) {
+      getOrCreatePeerSprite(peer.userId).setInterpolationTarget(peer);
+    }
+
+    function handlePeerLeft({ userId: leftUserId }: PeerLeftPayload) {
+      const sprite = peerSprites.get(leftUserId);
+      if (!sprite) return;
+      app.stage.removeChild(sprite.container);
+      peerSprites.delete(leftUserId);
+    }
+
+    socket.on('peer.init', handlePeerInit);
+    socket.on('peer.position', handlePeerPosition);
+    socket.on('peer.left', handlePeerLeft);
+
+    // Local movement + network emit loop, driven by PixiJS's shared ticker.
+    const handleTick = () => {
+      const deltaMs = app.ticker.deltaMS;
+
+      // Resolve WASD/arrow input into a normalized direction vector.
+      let dx = (input.current.right ? 1 : 0) - (input.current.left ? 1 : 0);
+      let dy = (input.current.down ? 1 : 0) - (input.current.up ? 1 : 0);
+      const isMoving = dx !== 0 || dy !== 0;
+
+      if (isMoving) {
+        const length = Math.hypot(dx, dy);
+        dx /= length;
+        dy /= length;
+        const distance = PLAYER_SPEED_PX_PER_SEC * (deltaMs / 1000);
+
+        localPos.x = Math.min(Math.max(localPos.x + dx * distance, 0), MAP_WIDTH_PX);
+        localPos.y = Math.min(Math.max(localPos.y + dy * distance, 0), MAP_HEIGHT_PX);
+        localPos.heading = Math.atan2(dy, dx);
+        localSprite.setImmediatePosition(localPos);
+      }
+
+      // Emit at ~15-20Hz only while moving (per Section B), plus one final update on stop so
+      // peers land exactly on the resting position instead of lagging the interpolation window.
+      msSinceLastEmit += deltaMs;
+      const justStopped = wasMoving && !isMoving;
+      if (isMoving && msSinceLastEmit >= POSITION_SEND_INTERVAL_MS) {
+        msSinceLastEmit = 0;
+        const payload: PositionUpdatePayload = { ...localPos, seq: seq++, ts: Date.now() };
+        socket.emit('position.update', payload);
+      } else if (justStopped) {
+        const payload: PositionUpdatePayload = { ...localPos, seq: seq++, ts: Date.now() };
+        socket.emit('position.update', payload);
+      }
+      wasMoving = isMoving;
+
+      for (const sprite of peerSprites.values()) {
+        sprite.tick(deltaMs);
+      }
+    };
+    app.ticker.add(handleTick);
+
+    return () => {
+      app.ticker.remove(handleTick);
+      socket.off('peer.init', handlePeerInit);
+      socket.off('peer.position', handlePeerPosition);
+      socket.off('peer.left', handlePeerLeft);
+      app.destroy(true, { children: true });
+    };
+  }, [userId, displayName, input]);
+
+  return <div ref={containerRef} className="overflow-hidden rounded-lg border border-slate-700" />;
+}

@@ -5,6 +5,10 @@
   "type": "module",
   "main": "src/types.ts",
   "types": "src/types.ts",
+  "exports": {
+    ".": "./src/types.ts",
+    "./types": "./src/types.ts"
+  },
   "scripts": {
     "lint": "eslint src --ext .ts",
     "build": "tsc --noEmit"

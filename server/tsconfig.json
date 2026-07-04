@@ -5,10 +5,7 @@
     "moduleResolution": "NodeNext",
     "outDir": "dist",
     "rootDir": "src",
-    "types": ["node"],
-    "paths": {
-      "shared/*": ["../shared/src/*"]
-    }
+    "types": ["node"]
   },
   "include": ["src"]
 }

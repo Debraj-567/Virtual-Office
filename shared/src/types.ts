@@ -1,5 +1,38 @@
 // Single source of truth for domain types and Socket.io event payloads shared by client and server.
-// Stubbed in Section A; filled in section-by-section as each feature needs its types (see
-// PROTOTYPE_AGENT_TASKS.md Part 2).
 
-export {};
+// ─────────────────────────────────────────────────────────
+// Position / PlayerState
+// Purpose: an avatar's location on the map plus enough metadata (seq, ts) for clients to discard
+// stale/out-of-order updates and interpolate smoothly between ticks.
+// Reusability: used by both server (authoritative in-memory PlayerState map) and client
+// (rendering + local prediction) — do not redefine a parallel shape on either side.
+// ─────────────────────────────────────────────────────────
+export interface Position {
+  x: number;
+  y: number;
+  heading: number;
+}
+
+export interface PlayerState extends Position {
+  userId: string;
+  seq: number;
+  ts: number;
+}
+
+// Client → Server: sent at ~15-20Hz only while the local player is moving.
+export interface PositionUpdatePayload extends Position {
+  seq: number;
+  ts: number;
+}
+
+// Server → Client: a peer's position, relayed (and downsampled) from PositionUpdatePayload.
+export type PeerPositionPayload = PlayerState;
+
+// Server → Client: sent once when a player disconnects, so clients can remove their sprite.
+export interface PeerLeftPayload {
+  userId: string;
+}
+
+// Server → Client: sent once right after connecting, with every already-connected player's
+// latest known position, so a newly-joined client doesn't wait for each peer's next move.
+export type PeerInitPayload = PlayerState[];

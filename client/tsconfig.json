@@ -4,10 +4,7 @@
     "jsx": "react-jsx",
     "outDir": "dist",
     "rootDir": "src",
-    "types": ["vite/client"],
-    "paths": {
-      "shared/*": ["../shared/src/*"]
-    }
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }
