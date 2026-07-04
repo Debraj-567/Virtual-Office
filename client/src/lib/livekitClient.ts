@@ -13,14 +13,17 @@ import { Room } from 'livekit-client';
 export async function joinLivekitRoom(livekitUrl: string, token: string): Promise<Room> {
   const room = new Room();
   await room.connect(livekitUrl, token);
-  await room.localParticipant.setMicrophoneEnabled(true);
 
-  // Camera is optional (HLD Section 1.3: ~60% of users keep it on) — degrade to audio-only
-  // rather than failing the whole join if no camera is available/permitted.
-  try {
-    await room.localParticipant.setCameraEnabled(true);
-  } catch (err) {
-    console.error('[livekitClient] camera unavailable, continuing audio-only', err);
+  // Acquire mic + camera concurrently rather than sequentially — each involves a separate
+  // getUserMedia + track-publish round trip, so awaiting them one after another roughly doubles
+  // the time before the caller is actually heard/seen. Camera is optional (HLD Section 1.3: ~60%
+  // of users keep it on) — degrade to audio-only rather than failing the whole join.
+  const [, cameraResult] = await Promise.allSettled([
+    room.localParticipant.setMicrophoneEnabled(true),
+    room.localParticipant.setCameraEnabled(true),
+  ]);
+  if (cameraResult.status === 'rejected') {
+    console.error('[livekitClient] camera unavailable, continuing audio-only', cameraResult.reason);
   }
 
   return room;

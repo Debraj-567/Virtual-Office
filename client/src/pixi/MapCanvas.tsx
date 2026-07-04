@@ -3,9 +3,11 @@
 import { useEffect, useRef } from 'react';
 import * as PIXI from 'pixi.js';
 import type {
+  IdentifyPayload,
   PeerInitPayload,
   PeerLeftPayload,
   PeerPositionPayload,
+  PlayerState,
   PositionUpdatePayload,
 } from 'shared/types';
 
@@ -22,6 +24,7 @@ import { useUserStore } from '../state/useUserStore';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
 import { createAvatarSprite, pickAvatarColor, type AvatarSprite } from './avatarSprite';
+import { drawOfficeZones } from './officeZones';
 
 const BACKGROUND_COLOR = 0x0f172a;
 const GRID_LINE_COLOR = 0x1e293b;
@@ -70,6 +73,12 @@ export function MapCanvas() {
     });
     containerRef.current?.appendChild(app.view as unknown as HTMLCanvasElement);
     app.stage.addChild(drawGridBackground());
+    app.stage.addChild(drawOfficeZones());
+
+    // Tell the server our real display name once at mount (before any movement), so our very
+    // first position broadcast already carries it — see server/src/socket/positionHandlers.ts.
+    const identifyPayload: IdentifyPayload = { displayName };
+    socket.emit('identify', identifyPayload);
 
     const localSprite = createAvatarSprite(displayName, pickAvatarColor(userId));
     app.stage.addChild(localSprite.container);
@@ -85,25 +94,25 @@ export function MapCanvas() {
     const peerSprites = new Map<string, AvatarSprite>();
 
     // Creates a peer's sprite lazily on first sighting, whether via peer.init or peer.position.
-    function getOrCreatePeerSprite(peerUserId: string): AvatarSprite {
-      let sprite = peerSprites.get(peerUserId);
+    function getOrCreatePeerSprite(peer: PlayerState): AvatarSprite {
+      let sprite = peerSprites.get(peer.userId);
       if (!sprite) {
-        sprite = createAvatarSprite(`Player-${peerUserId.slice(0, 4)}`, pickAvatarColor(peerUserId));
+        sprite = createAvatarSprite(peer.displayName, pickAvatarColor(peer.userId));
         app.stage.addChild(sprite.container);
-        peerSprites.set(peerUserId, sprite);
+        peerSprites.set(peer.userId, sprite);
       }
       return sprite;
     }
 
     function handlePeerInit(peers: PeerInitPayload) {
       for (const peer of peers) {
-        getOrCreatePeerSprite(peer.userId).setImmediatePosition(peer);
+        getOrCreatePeerSprite(peer).setImmediatePosition(peer);
         useProximityStore.getState().setPeerPosition(peer.userId, peer);
       }
     }
 
     function handlePeerPosition(peer: PeerPositionPayload) {
-      getOrCreatePeerSprite(peer.userId).setInterpolationTarget(peer);
+      getOrCreatePeerSprite(peer).setInterpolationTarget(peer);
       useProximityStore.getState().setPeerPosition(peer.userId, peer);
     }
 

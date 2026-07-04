@@ -16,7 +16,10 @@ import { getPlayers } from './positionHandlers.js';
 const PROXIMITY_ROOM_NAME = 'floor-1-proximity';
 const PROXIMITY_RADIUS_PX = 220;
 const PROXIMITY_MAX_PEERS = 8;
-const PROXIMITY_TICK_MS = 200;
+// Faster than the HLD's illustrative 200ms — shaves perceived connect latency at demo scale,
+// where tick cost is negligible (brute-force check over a handful of players, see
+// proximityService.ts). Production would tune this against real CPU headroom, not just UX feel.
+const PROXIMITY_TICK_MS = 100;
 
 // ─────────────────────────────────────────────────────────
 // startProximityTick()

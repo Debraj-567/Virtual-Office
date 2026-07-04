@@ -5,6 +5,7 @@ import { create } from 'zustand';
 interface UserState {
   userId: string;
   displayName: string;
+  setDisplayName: (name: string) => void;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -12,10 +13,13 @@ interface UserState {
 // Purpose: generates a random userId + friendly display name once per tab.
 // Reusability: pure function, safe to call from tests; only called once at module load here.
 // ─────────────────────────────────────────────────────────
-function createGuestIdentity(): UserState {
+function createGuestIdentity(): Pick<UserState, 'userId' | 'displayName'> {
   const userId = crypto.randomUUID();
   const displayName = `Guest-${userId.slice(0, 4)}`;
   return { userId, displayName };
 }
 
-export const useUserStore = create<UserState>(() => createGuestIdentity());
+export const useUserStore = create<UserState>((set) => ({
+  ...createGuestIdentity(),
+  setDisplayName: (name) => set({ displayName: name }),
+}));

@@ -15,6 +15,7 @@ export interface Position {
 
 export interface PlayerState extends Position {
   userId: string;
+  displayName: string;
   seq: number;
   ts: number;
 }
@@ -23,6 +24,13 @@ export interface PlayerState extends Position {
 export interface PositionUpdatePayload extends Position {
   seq: number;
   ts: number;
+}
+
+// Client → Server: sent once on connect (and again if the user changes their name) so peers can
+// render a real display name instead of a socket-id-derived placeholder. Kept separate from
+// PositionUpdatePayload since the name rarely changes but position is sent at 15-20Hz.
+export interface IdentifyPayload {
+  displayName: string;
 }
 
 // Server → Client: a peer's position, relayed (and downsampled) from PositionUpdatePayload.
